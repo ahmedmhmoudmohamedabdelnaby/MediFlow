@@ -17,7 +17,8 @@ import {
   Sparkles,
   LayoutDashboard,
   Moon,
-  Sun
+  Sun,
+  Shield
 } from 'lucide-react'
 
 export default function DashboardLayout({
@@ -63,6 +64,8 @@ export default function DashboardLayout({
     { name: 'الفواتير', href: '/invoices', icon: Receipt, perm: 'invoice.view' },
     { name: 'إعدادات الفريق', href: '/settings/team', icon: Users, perm: 'team.manage' },
     { name: 'إعدادات العيادة', href: '/settings/clinic', icon: Settings, perm: 'settings.manage' },
+    { name: 'الصلاحيات والأدوار', href: '/settings/roles', icon: Shield, perm: 'role.manage' },
+    { name: 'سجل النشاطات', href: '/settings/audit', icon: Activity, perm: 'settings.manage' },
   ]
 
   const navItems = allNavItems.filter(item => {

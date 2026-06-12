@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react'
 import { Calendar, User, Clock, CheckCircle, HelpCircle, ChevronRight, ChevronLeft, Plus, X } from 'lucide-react'
 import { getAvailableSlots, createAppointment } from '@/app/actions/appointments'
 import { getPatients } from '@/app/actions/patients'
-import { getSessionUser } from '@/app/actions/onboarding'
+import { getSessionUser, requirePermission } from '@/app/actions/onboarding'
 
 export default function AppointmentsPage() {
   const [doctors, setDoctors] = useState<any[]>([])

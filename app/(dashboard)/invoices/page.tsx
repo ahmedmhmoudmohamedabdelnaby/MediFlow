@@ -5,12 +5,16 @@ import { getInvoices } from '@/app/actions/invoices'
 
 export const dynamic = 'force-dynamic'
 
+import { requirePermission } from '@/app/actions/onboarding'
+
 export default async function InvoicesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
 }) {
-  const { status } = await searchParams
+  await requirePermission('invoice.view')
+  const resolvedSearchParams = await searchParams
+  const status = typeof resolvedSearchParams.status === 'string' ? resolvedSearchParams.status : undefined
   
   const { data: invoices, count, error } = await getInvoices({ status })
 

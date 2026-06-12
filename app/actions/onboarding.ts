@@ -29,6 +29,23 @@ export function hasPermission(user: any, permission: string) {
   return user.permissions.includes(permission)
 }
 
+export async function requirePermission(permission: string) {
+  const user = await getSessionUser()
+  if (!user) {
+    redirect('/login')
+  }
+  if (!hasPermission(user, permission)) {
+    const { logAudit } = await import('@/app/actions/audit')
+    await logAudit({
+      action: 'ACCESS_DENIED',
+      resource_type: permission,
+      status: 'DENIED'
+    })
+    redirect('/dashboard?error=unauthorized')
+  }
+  return user
+}
+
 export async function getSessionUser() {
   const cookieStore = await cookies()
   if (isPlaceholderConfig()) {

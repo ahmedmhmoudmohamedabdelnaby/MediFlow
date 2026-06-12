@@ -5,12 +5,16 @@ import { getPatients } from '@/app/actions/patients'
 
 export const dynamic = 'force-dynamic'
 
+import { requirePermission } from '@/app/actions/onboarding'
+
 export default async function PatientsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ search?: string }>
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
 }) {
-  const { search } = await searchParams
+  await requirePermission('patient.view')
+  const resolvedSearchParams = await searchParams
+  const search = typeof resolvedSearchParams.search === 'string' ? resolvedSearchParams.search : undefined
   
   const { data: patients, count, error } = await getPatients({ search })
 

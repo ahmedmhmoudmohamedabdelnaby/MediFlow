@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 
 import { getSessionUser, hasPermission } from '@/app/actions/onboarding'
+import { logAudit } from '@/app/actions/audit'
 
 export async function getPatients(filters?: { search?: string; doctorId?: string }) {
   const supabase = await createClient()

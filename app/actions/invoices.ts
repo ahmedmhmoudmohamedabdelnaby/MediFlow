@@ -98,8 +98,11 @@ export async function updateInvoiceStatus(id: string, status: string) {
 export async function getMonthlyReport(month: string) {
   // Month format YYYY-MM
   const supabase = await createClient()
+  const [yearStr, monthStr] = month.split('-')
+  const lastDay = new Date(parseInt(yearStr, 10), parseInt(monthStr, 10), 0).getDate()
+  
   const startDate = `${month}-01T00:00:00.000Z`
-  const endDate = `${month}-31T23:59:59.999Z` // Simple approach, handles most cases safely for <= 31 days
+  const endDate = `${month}-${String(lastDay).padStart(2, '0')}T23:59:59.999Z`
 
   const { data, error } = await supabase
     .from('invoices')

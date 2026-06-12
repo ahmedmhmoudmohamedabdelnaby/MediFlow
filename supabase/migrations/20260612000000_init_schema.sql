@@ -4,9 +4,11 @@ RETURNS uuid
 LANGUAGE sql STABLE SECURITY DEFINER AS $$
   SELECT COALESCE(
     (nullif(current_setting('request.jwt.claims', true), '')::jsonb -> 'app_metadata' ->> 'clinic_id')::uuid,
-    (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'clinic_id')::uuid
+    (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'clinic_id')::uuid,
+    (SELECT clinic_id FROM public.users WHERE id = auth.uid())
   );
 $$;
+
 
 -- 2. Create tables
 CREATE TABLE clinics (

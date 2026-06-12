@@ -3,13 +3,31 @@
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 
+import { getSessionUser, hasPermission } from '@/app/actions/onboarding'
+
 export async function getPatients(filters?: { search?: string; doctorId?: string }) {
   const supabase = await createClient()
+  const user = await getSessionUser()
+
+  if (!user || !hasPermission(user, 'patient.view')) {
+    return { data: [], count: 0, error: 'غير مصرح لك بعرض المرضى' }
+  }
+
+  // If user is a doctor, restrict to their patients.
+  // For MVP, if they are a doctor, we can enforce filter by doctorId or just join appointments
+  let selectQuery = '*'
+  if (user.role === 'doctor' && user.doctor_id) {
+    selectQuery = '*, appointments!inner(doctor_id)'
+  }
 
   let query = supabase
     .from('patients')
-    .select('*', { count: 'exact' })
+    .select(selectQuery, { count: 'exact' })
     .order('created_at', { ascending: false })
+
+  if (user.role === 'doctor' && user.doctor_id) {
+    query = query.eq('appointments.doctor_id', user.doctor_id)
+  }
 
   if (filters?.search) {
     query = query.or(`name.ilike.%${filters.search}%,phone.ilike.%${filters.search}%`)
@@ -42,8 +60,8 @@ export async function createPatient(data: {
   const supabase = await createClient()
   const user = await getSessionUser()
 
-  if (!user || !user.app_metadata?.clinic_id) {
-    return { error: 'غير مصرح لك بالوصول، يرجى تسجيل الدخول' }
+  if (!user || !user.app_metadata?.clinic_id || !hasPermission(user, 'patient.create')) {
+    return { error: 'غير مصرح لك بإضافة مريض' }
   }
 
   // Make sure we only pass valid fields.
@@ -79,6 +97,11 @@ export async function updatePatient(id: string, data: Partial<{
   blood_type: string
 }>) {
   const supabase = await createClient()
+  const user = await getSessionUser()
+
+  if (!user || !hasPermission(user, 'patient.edit')) {
+    return { error: 'غير مصرح لك بتعديل بيانات المرضى' }
+  }
 
   const { error } = await supabase
     .from('patients')
@@ -97,6 +120,11 @@ export async function updatePatient(id: string, data: Partial<{
 
 export async function getPatientById(id: string) {
   const supabase = await createClient()
+  const user = await getSessionUser()
+
+  if (!user || !hasPermission(user, 'patient.view')) {
+    return { data: null, error: 'غير مصرح لك' }
+  }
 
   const { data, error } = await supabase
     .from('patients')

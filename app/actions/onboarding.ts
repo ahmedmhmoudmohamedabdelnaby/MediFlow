@@ -23,6 +23,12 @@ export type OnboardingData = {
 }
 
 // Check if logged in (mock or real)
+export function hasPermission(user: any, permission: string) {
+  if (!user || !user.permissions) return false
+  if (user.role === 'admin') return true
+  return user.permissions.includes(permission)
+}
+
 export async function getSessionUser() {
   const cookieStore = await cookies()
   if (isPlaceholderConfig()) {
@@ -41,11 +47,37 @@ export async function getSessionUser() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return null
 
+  let dbUser = null
+  try {
+    const { data } = await supabase
+      .from('users')
+      .select('role, doctor_id, clinic_id')
+      .eq('id', user.id)
+      .single()
+    dbUser = data
+  } catch (err) {
+    console.error('Error fetching user RBAC data:', err)
+  }
+
+  const basePermissions: Record<string, string[]> = {
+    'admin': ['patient.view', 'patient.create', 'patient.edit', 'patient.delete', 'appointment.view', 'appointment.create', 'appointment.edit', 'appointment.cancel', 'invoice.view', 'invoice.create', 'invoice.edit', 'invoice.pay', 'invoice.report.view', 'settings.manage', 'team.manage', 'role.manage', 'emr.view', 'emr.edit', 'prescription.create', 'prescription.view'],
+    'doctor': ['patient.view', 'emr.view', 'emr.edit', 'prescription.create', 'prescription.view', 'appointment.view'],
+    'reception': ['patient.view', 'patient.create', 'patient.edit', 'appointment.view', 'appointment.create', 'appointment.edit', 'appointment.cancel', 'invoice.create'],
+    'accountant': ['invoice.view', 'invoice.pay', 'invoice.report.view']
+  }
+
+  const role = dbUser?.role || 'admin'
+  const permissions = basePermissions[role] || []
+
   return {
     id: user.id,
     email: user.email,
     name: user.user_metadata?.name || user.email?.split('@')[0] || 'مستخدم',
     app_metadata: user.app_metadata,
+    role,
+    doctor_id: dbUser?.doctor_id,
+    clinic_id: dbUser?.clinic_id || user.app_metadata?.clinic_id,
+    permissions
   }
 }
 

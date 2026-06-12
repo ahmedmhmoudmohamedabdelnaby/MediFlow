@@ -3,8 +3,14 @@
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 
+import { getSessionUser, hasPermission } from '@/app/actions/onboarding'
+
 export async function getInvoices(filters?: { status?: string; doctorId?: string; startDate?: string; endDate?: string }) {
   const supabase = await createClient()
+  const user = await getSessionUser()
+  if (!user || !hasPermission(user, 'invoice.view')) {
+    return { data: [], count: 0, error: 'غير مصرح لك بعرض الفواتير' }
+  }
 
   let query = supabase
     .from('invoices')
@@ -54,8 +60,8 @@ export async function createInvoice(data: {
   const supabase = await createClient()
   const user = await getSessionUser()
 
-  if (!user || !user.app_metadata?.clinic_id) {
-    return { error: 'غير مصرح لك بالوصول، يرجى تسجيل الدخول' }
+  if (!user || !user.app_metadata?.clinic_id || !hasPermission(user, 'invoice.create')) {
+    return { error: 'غير مصرح لك بإنشاء الفواتير' }
   }
 
   const { error } = await supabase
@@ -80,6 +86,11 @@ export async function createInvoice(data: {
 
 export async function updateInvoiceStatus(id: string, status: string) {
   const supabase = await createClient()
+  const user = await getSessionUser()
+
+  if (!user || !hasPermission(user, 'invoice.pay')) {
+    return { error: 'غير مصرح لك بتغيير حالة الدفع للفاتورة' }
+  }
 
   const { error } = await supabase
     .from('invoices')
@@ -98,6 +109,12 @@ export async function updateInvoiceStatus(id: string, status: string) {
 export async function getMonthlyReport(month: string) {
   // Month format YYYY-MM
   const supabase = await createClient()
+  const user = await getSessionUser()
+  
+  if (!user || !hasPermission(user, 'invoice.report.view')) {
+    return { data: null, error: 'غير مصرح لك بعرض التقارير المالية' }
+  }
+
   const [yearStr, monthStr] = month.split('-')
   const lastDay = new Date(parseInt(yearStr, 10), parseInt(monthStr, 10), 0).getDate()
   

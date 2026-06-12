@@ -28,7 +28,7 @@ export default function DashboardLayout({
   const pathname = usePathname()
   const { theme, setTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
-  const [user, setUser] = useState<{ name: string; email: string; app_metadata?: any } | null>(null)
+  const [user, setUser] = useState<{ name: string; email: string; app_metadata?: any; role?: string; permissions?: string[] } | null>(null)
   const [clinicName, setClinicName] = useState('عيادتي')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
@@ -56,14 +56,20 @@ export default function DashboardLayout({
     loadSession()
   }, [])
 
-  const navItems = [
-    { name: 'لوحة التحكم', href: '/dashboard', icon: LayoutDashboard },
-    { name: 'المواعيد', href: '/appointments', icon: Calendar },
-    { name: 'المرضى', href: '/patients', icon: Users },
-    { name: 'الفواتير', href: '/invoices', icon: Receipt },
-    { name: 'إعدادات الفريق', href: '/settings/team', icon: Users },
-    { name: 'إعدادات العيادة', href: '/settings/clinic', icon: Settings },
+  const allNavItems = [
+    { name: 'لوحة التحكم', href: '/dashboard', icon: LayoutDashboard, perm: null },
+    { name: 'المواعيد', href: '/appointments', icon: Calendar, perm: 'appointment.view' },
+    { name: 'المرضى', href: '/patients', icon: Users, perm: 'patient.view' },
+    { name: 'الفواتير', href: '/invoices', icon: Receipt, perm: 'invoice.view' },
+    { name: 'إعدادات الفريق', href: '/settings/team', icon: Users, perm: 'team.manage' },
+    { name: 'إعدادات العيادة', href: '/settings/clinic', icon: Settings, perm: 'settings.manage' },
   ]
+
+  const navItems = allNavItems.filter(item => {
+    if (!item.perm) return true // Dashboard is visible to all
+    if (!user?.permissions) return false
+    return user.permissions.includes(item.perm)
+  })
 
   const handleLogout = async () => {
     await logoutUser()

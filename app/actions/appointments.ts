@@ -3,8 +3,20 @@
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 
+import { getSessionUser, hasPermission } from '@/app/actions/onboarding'
+
 export async function getAvailableSlots(doctorId: string, date: string) {
   const supabase = await createClient()
+  const user = await getSessionUser()
+
+  if (!user || (!hasPermission(user, 'appointment.view') && !hasPermission(user, 'appointment.create'))) {
+    return { data: [], error: 'غير مصرح لك بعرض المواعيد المتاحة' }
+  }
+
+  // If user is a doctor, they can only view their own slots
+  if (user.role === 'doctor' && user.doctor_id !== doctorId) {
+    return { data: [], error: 'غير مصرح لك بعرض مواعيد طبيب آخر' }
+  }
 
   const { data, error } = await supabase
     .from('available_slots')
@@ -23,6 +35,14 @@ export async function getAvailableSlots(doctorId: string, date: string) {
 
 export async function getDoctorAppointments(doctorId: string, date?: string) {
   const supabase = await createClient()
+  const user = await getSessionUser()
+
+  if (!user || !hasPermission(user, 'appointment.view')) {
+    return { data: [], error: 'غير مصرح لك بعرض المواعيد' }
+  }
+
+  // If user is a doctor, restrict to their own appointments
+  const targetDoctorId = (user.role === 'doctor' && user.doctor_id) ? user.doctor_id : doctorId
 
   let query = supabase
     .from('appointments')
@@ -30,7 +50,7 @@ export async function getDoctorAppointments(doctorId: string, date?: string) {
       *,
       patients ( name, phone )
     `)
-    .eq('doctor_id', doctorId)
+    .eq('doctor_id', targetDoctorId)
     .order('start_time', { ascending: true })
 
   if (date) {
@@ -57,6 +77,11 @@ export async function createAppointment(data: {
   notes?: string
 }) {
   const supabase = await createClient()
+  const user = await getSessionUser()
+
+  if (!user || !hasPermission(user, 'appointment.create')) {
+    return { error: 'غير مصرح لك بإضافة موعد' }
+  }
 
   // Start transaction/RPC logic or just do sequentially for MVP
   // 1. Mark slot as booked
@@ -101,6 +126,11 @@ export async function createAppointment(data: {
 
 export async function updateAppointmentStatus(id: string, status: string) {
   const supabase = await createClient()
+  const user = await getSessionUser()
+
+  if (!user || !hasPermission(user, 'appointment.edit')) {
+    return { error: 'غير مصرح لك بتحديث حالة الموعد' }
+  }
 
   const { error } = await supabase
     .from('appointments')
@@ -119,6 +149,11 @@ export async function updateAppointmentStatus(id: string, status: string) {
 
 export async function cancelAppointment(id: string) {
   const supabase = await createClient()
+  const user = await getSessionUser()
+
+  if (!user || !hasPermission(user, 'appointment.cancel')) {
+    return { error: 'غير مصرح لك بإلغاء الموعد' }
+  }
 
   // Get appointment details to free up slot
   const { data: appointment } = await supabase

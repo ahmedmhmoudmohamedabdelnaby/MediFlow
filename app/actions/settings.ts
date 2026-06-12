@@ -39,6 +39,11 @@ export async function updateClinicSettings(data: {
     return { error: 'غير مصرح لك بالوصول، يرجى تسجيل الدخول' }
   }
 
+  const { hasPermission } = await import('@/app/actions/onboarding')
+  if (!hasPermission(user, 'settings.manage')) {
+    return { error: 'غير مصرح لك بتعديل إعدادات العيادة' }
+  }
+
   const { error } = await supabase
     .from('clinics')
     .update({

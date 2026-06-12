@@ -2,7 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { getSessionUser } from '@/app/actions/onboarding'
+import { getSessionUser, hasPermission } from '@/app/actions/onboarding'
 import { revalidatePath } from 'next/cache'
 
 export async function getTeamMembers() {
@@ -11,6 +11,10 @@ export async function getTeamMembers() {
 
   if (!user || !user.app_metadata?.clinic_id) {
     return { error: 'غير مصرح لك بالوصول، يرجى تسجيل الدخول' }
+  }
+
+  if (!hasPermission(user, 'team.manage')) {
+    return { error: 'غير مصرح لك باستعراض بيانات الفريق' }
   }
 
   const { data, error } = await supabase
@@ -28,6 +32,11 @@ export async function getTeamMembers() {
 
 export async function updateTeamMemberRole(userId: string, newRole: string) {
   const supabase = await createClient()
+  const user = await getSessionUser()
+
+  if (!user || !user.app_metadata?.clinic_id || !hasPermission(user, 'role.manage')) {
+    return { error: 'غير مصرح لك بتعديل الصلاحيات' }
+  }
   
   // Note: Only admins should be able to do this. MVP: Assuming RLS or simple UI covers it.
   const { error } = await supabase
@@ -44,6 +53,11 @@ export async function updateTeamMemberRole(userId: string, newRole: string) {
 }
 
 export async function removeTeamMember(userId: string) {
+  const user = await getSessionUser()
+  if (!user || !user.app_metadata?.clinic_id || !hasPermission(user, 'team.manage')) {
+    return { error: 'غير مصرح لك بحذف أعضاء الفريق' }
+  }
+
   const adminSupabase = createAdminClient()
   
   // In a real app, we delete from auth.users which cascades to public.users.
@@ -68,6 +82,10 @@ export async function addTeamMember(data: {
   const user = await getSessionUser()
   if (!user || !user.app_metadata?.clinic_id) {
     return { error: 'غير مصرح لك بالوصول، يرجى تسجيل الدخول أولاً' }
+  }
+
+  if (!hasPermission(user, 'team.manage')) {
+    return { error: 'غير مصرح لك بإضافة أعضاء للفريق' }
   }
 
   const clinicId = user.app_metadata.clinic_id

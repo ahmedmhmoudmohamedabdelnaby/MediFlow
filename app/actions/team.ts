@@ -57,3 +57,90 @@ export async function removeTeamMember(userId: string) {
   revalidatePath('/settings/team')
   return { error: null }
 }
+
+export async function addTeamMember(data: {
+  name: string
+  email: string
+  role: 'doctor' | 'reception' | 'accountant' | 'admin'
+  password?: string
+  specialty?: string
+}) {
+  const user = await getSessionUser()
+  if (!user || !user.app_metadata?.clinic_id) {
+    return { error: 'غير مصرح لك بالوصول، يرجى تسجيل الدخول أولاً' }
+  }
+
+  const clinicId = user.app_metadata.clinic_id
+  const adminSupabase = createAdminClient()
+  const password = data.password || '12345678' // default simple password if not provided
+
+  try {
+    // 1. Create User in Auth
+    const { data: authUser, error: authErr } = await adminSupabase.auth.admin.createUser({
+      email: data.email,
+      password: password,
+      email_confirm: true, // Auto-confirm so they can login immediately
+      user_metadata: { name: data.name },
+      app_metadata: { clinic_id: clinicId }
+    })
+
+    if (authErr) {
+      throw authErr
+    }
+
+    if (!authUser.user) {
+      throw new Error('فشل إنشاء حساب المستخدم')
+    }
+
+    // 2. Create Public User Record
+    const { error: userErr } = await adminSupabase
+      .from('users')
+      .insert({
+        id: authUser.user.id,
+        clinic_id: clinicId,
+        role: data.role,
+        name: data.name,
+        email: data.email,
+      })
+
+    if (userErr) {
+      // Rollback Auth user if public user insert fails
+      await adminSupabase.auth.admin.deleteUser(authUser.user.id)
+      throw userErr
+    }
+
+    // 3. If doctor, create Doctor Record
+    if (data.role === 'doctor') {
+      const { error: docErr } = await adminSupabase
+        .from('doctors')
+        .insert({
+          clinic_id: clinicId,
+          user_id: authUser.user.id,
+          specialty: data.specialty || 'عمومي',
+          working_hours: {
+            saturday: [{ start: '09:00', end: '17:00' }],
+            sunday: [{ start: '09:00', end: '17:00' }],
+            monday: [{ start: '09:00', end: '17:00' }],
+            tuesday: [{ start: '09:00', end: '17:00' }],
+            wednesday: [{ start: '09:00', end: '17:00' }],
+            thursday: [{ start: '09:00', end: '17:00' }],
+            friday: []
+          }
+        })
+
+      if (docErr) {
+        // Rollback public user and auth user if doctor insert fails
+        await adminSupabase.from('users').delete().eq('id', authUser.user.id)
+        await adminSupabase.auth.admin.deleteUser(authUser.user.id)
+        throw docErr
+      }
+    }
+
+    revalidatePath('/settings/team')
+    return { error: null }
+  } catch (err: any) {
+    console.error('Error adding team member:', err)
+    return { error: err.message || 'حدث خطأ أثناء إضافة عضو الفريق' }
+  }
+}
+

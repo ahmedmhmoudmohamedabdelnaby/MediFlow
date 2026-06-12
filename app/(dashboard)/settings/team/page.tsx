@@ -1,9 +1,9 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
-import { Users, Shield, Trash2, KeyRound, AlertCircle } from 'lucide-react'
+import { Users, Shield, Trash2, KeyRound, AlertCircle, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { getTeamMembers, updateTeamMemberRole, removeTeamMember } from '@/app/actions/team'
+import { getTeamMembers, updateTeamMemberRole, removeTeamMember, addTeamMember } from '@/app/actions/team'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
 
 export default function TeamSettingsPage() {
@@ -11,10 +11,21 @@ export default function TeamSettingsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  // Modal State
+  // Delete Modal State
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [userToDelete, setUserToDelete] = useState<any>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+
+  // Add Member Modal State
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+  const [isAdding, setIsAdding] = useState(false)
+  const [newMember, setNewMember] = useState({
+    name: '',
+    email: '',
+    password: '',
+    role: 'reception' as 'doctor' | 'reception' | 'accountant' | 'admin',
+    specialty: ''
+  })
 
   useEffect(() => {
     loadTeam()
@@ -61,6 +72,39 @@ export default function TeamSettingsPage() {
     }
   }
 
+  async function handleAddMember(e: React.FormEvent) {
+    e.preventDefault()
+    if (!newMember.name || !newMember.email || !newMember.password) {
+      toast.error('يرجى ملء الاسم والبريد الإلكتروني وكلمة المرور')
+      return
+    }
+
+    setIsAdding(true)
+    const res = await addTeamMember({
+      name: newMember.name,
+      email: newMember.email,
+      role: newMember.role,
+      password: newMember.password,
+      specialty: newMember.role === 'doctor' ? newMember.specialty : undefined
+    })
+    setIsAdding(false)
+
+    if (res.error) {
+      toast.error('فشل إضافة العضو: ' + res.error)
+    } else {
+      toast.success('تم إضافة عضو الفريق بنجاح وبإمكانه تسجيل الدخول الآن!')
+      setIsAddModalOpen(false)
+      setNewMember({
+        name: '',
+        email: '',
+        password: '',
+        role: 'reception',
+        specialty: ''
+      })
+      loadTeam()
+    }
+  }
+
   return (
     <div className="p-6 md:p-8 space-y-6 max-w-5xl mx-auto">
       
@@ -72,7 +116,13 @@ export default function TeamSettingsPage() {
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">إدارة المستخدمين وصلاحياتهم داخل النظام.</p>
         </div>
-        {/* We can add a "Add User" button here later */}
+        <button
+          onClick={() => setIsAddModalOpen(true)}
+          className="flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-4 rounded-xl transition-all shadow-sm text-sm"
+        >
+          <Plus className="w-4 h-4 ml-1.5" />
+          إضافة عضو جديد
+        </button>
       </div>
 
       {error && (
@@ -161,6 +211,109 @@ export default function TeamSettingsPage() {
           </div>
         )}
       </div>
+
+      {/* Add Member Modal */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full border border-slate-100 dark:border-slate-800 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between p-6 border-b border-slate-100 dark:border-slate-800">
+              <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center">
+                <Plus className="w-5 h-5 ml-2 text-emerald-600" />
+                إضافة عضو جديد للفريق
+              </h2>
+              <button
+                onClick={() => setIsAddModalOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddMember} className="p-6 space-y-4 text-right">
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1.5">الاسم الكامل</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="مثال: د. أحمد محمد"
+                  value={newMember.name}
+                  onChange={(e) => setNewMember(prev => ({ ...prev, name: e.target.value }))}
+                  className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-emerald-600 text-slate-800 dark:text-slate-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1.5">البريد الإلكتروني</label>
+                <input
+                  type="email"
+                  required
+                  placeholder="name@clinic.com"
+                  value={newMember.email}
+                  onChange={(e) => setNewMember(prev => ({ ...prev, email: e.target.value }))}
+                  className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-emerald-600 text-slate-800 dark:text-slate-100 text-left"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1.5">كلمة المرور المؤقتة</label>
+                <input
+                  type="password"
+                  required
+                  placeholder="كلمة مرور للدخول الأول"
+                  value={newMember.password}
+                  onChange={(e) => setNewMember(prev => ({ ...prev, password: e.target.value }))}
+                  className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-emerald-600 text-slate-800 dark:text-slate-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1.5">الصلاحية (الدور)</label>
+                <select
+                  value={newMember.role}
+                  onChange={(e) => setNewMember(prev => ({ ...prev, role: e.target.value as any }))}
+                  className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-emerald-600 text-slate-800 dark:text-slate-100"
+                >
+                  <option value="reception">استقبال (Reception)</option>
+                  <option value="doctor">طبيب (Doctor)</option>
+                  <option value="accountant">محاسب (Accountant)</option>
+                  <option value="admin">مدير (Admin)</option>
+                </select>
+              </div>
+
+              {newMember.role === 'doctor' && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1.5">التخصص</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="مثال: أسنان، أطفال، عظام"
+                    value={newMember.specialty}
+                    onChange={(e) => setNewMember(prev => ({ ...prev, specialty: e.target.value }))}
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-emerald-600 text-slate-800 dark:text-slate-100"
+                  />
+                </div>
+              )}
+
+              <div className="flex gap-3 justify-end pt-4 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(false)}
+                  className="px-4 py-2 text-sm font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="submit"
+                  disabled={isAdding}
+                  className="px-4 py-2 text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl disabled:opacity-50 transition-all flex items-center"
+                >
+                  {isAdding ? 'جاري الإضافة...' : 'إضافة العضو'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       <ConfirmModal
         isOpen={isDeleteModalOpen}

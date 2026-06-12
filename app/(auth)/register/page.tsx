@@ -8,14 +8,6 @@ import { Activity, ShieldAlert, KeyRound, Mail, User } from 'lucide-react'
 export default function RegisterPage() {
   const [state, formAction, isPending] = useActionState(signUpUser, null)
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const formData = new FormData(e.currentTarget)
-    startTransition(() => {
-      formAction(formData)
-    })
-  }
-
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-12 sm:px-6 lg:px-8">
       <div className="w-full max-w-md space-y-8 bg-white p-8 border border-slate-100 shadow-md rounded-xl">
@@ -39,7 +31,7 @@ export default function RegisterPage() {
           </div>
         </div>
 
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+        <form className="mt-8 space-y-6" action={formAction}>
           {state?.error && (
             <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg text-center font-medium">
               {state.error}
